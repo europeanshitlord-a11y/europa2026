@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Europa 2026</title>
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+<!-- CONFIG MODAL -->
+<div class="modal-overlay" id="modal-overlay" style="display:none">
+  <div class="modal">
+    <div class="modal-title">🌍 Europa 2026</div>
+    <div class="modal-sub">Para sincronizar notas, gastos y equipaje entre los dos celus, configurá Supabase (gratis). Si querés usar solo en tu celu, tocá "Usar sin sincronizar".</div>
+
+    <div class="modal-steps">
+      1. Creá cuenta gratis en <a href="https://supabase.com" target="_blank">supabase.com</a><br>
+      2. "New Project" → cualquier nombre<br>
+      3. Settings → API → copiá la <b>Project URL</b> y la <b>anon key</b><br>
+      4. En el SQL Editor ejecutá el <b>script de tablas</b> (botón abajo)
+    </div>
+
+    <a href="#" role="button" class="modal-link" id="sql-link">📋 Copiar script SQL de tablas</a>
+
+    <div class="modal-label">Project URL</div>
+    <input class="modal-input" id="sb-url" placeholder="https://xxxxxxxx.supabase.co" type="url">
+
+    <div class="modal-label">Anon Key</div>
+    <input class="modal-input" id="sb-key" placeholder="eyJhbGciOiJIUzI1..." type="text">
+
+    <button class="modal-btn" onclick="initSupabase()">Conectar y sincronizar →</button>
+    <span class="modal-skip" onclick="skipSupabase()">Usar sin sincronizar (solo este celu)</span>
+  </div>
+</div>
+
+<nav>
+  <div class="nav-logo">// europa 2026</div>
+  <div class="sync-dot" id="sync-dot" title="Estado sincronización"></div>
+  <div class="nav-tabs" role="tablist">
+    <button class="nav-tab active" data-view="dias" role="tab">Días</button>
+    <button class="nav-tab" data-view="ciudades" role="tab">Ciudades</button>
+    <button class="nav-tab" data-view="reservas" role="tab" aria-label="Reservas"><span class="nt-ico">📋</span>Reservas</button>
+    <button class="nav-tab" data-view="mapas" role="tab">Mapas</button>
+    <button class="nav-tab" data-view="presupuesto" role="tab" aria-label="Presupuesto"><span class="nt-ico">💰</span>Gastos</button>
+    <button class="nav-tab" data-view="equipaje" role="tab" aria-label="Equipaje"><span class="nt-ico">🎒</span>Equipo</button>
+    <button class="nav-tab" data-view="frases" role="tab" aria-label="Frases"><span class="nt-ico">💬</span>Frases</button>
+    <button class="nav-tab" data-view="transporte" role="tab" aria-label="Transporte"><span class="nt-ico">🚆</span>Transp.</button>
+    <button class="nav-tab" data-view="clima" role="tab" aria-label="Clima"><span class="nt-ico">🌤️</span>Clima</button>
+    <button class="nav-tab" data-view="excel" role="tab" aria-label="Excel"><span class="nt-ico">📊</span>Excel</button>
+  </div>
+</nav>
+
+<main>
+
+<!-- DÍAS -->
+<div class="view active" id="view-dias">
+  <div class="search-bar">
+    <div class="search-input-wrap">
+      <svg class="search-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="5"/><path d="M11 11l3 3"/></svg>
+      <input type="text" class="search-input" id="search-input" placeholder="Buscar lugares, ciudades, bares...">
+      <button class="search-clear" id="search-clear">×</button>
+    </div>
+  </div>
+
+  <div id="search-results-wrap" style="display:none">
+    <div class="section-header">
+      <div class="section-title">Resultados</div>
+      <div class="section-big" id="search-count">0 lugares</div>
+    </div>
+    <div id="search-results"></div>
+  </div>
+
+  <div id="dias-default-view">
+    <div class="section-header">
+      <div class="section-title">Itinerario</div>
+      <div class="section-big">36 días · Sep–Oct 2026</div>
+      <div class="section-meta">22/09 → 24/10</div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="stat-n">36</div><div class="stat-l">días</div></div>
+      <div class="stat"><div class="stat-n">8</div><div class="stat-l">países</div></div>
+      <div class="stat"><div class="stat-n" id="stat-lugares">0</div><div class="stat-l">lugares</div></div>
+      <div class="stat"><div class="stat-n" id="stat-done">0</div><div class="stat-l">vistos</div></div>
+    </div>
+    <div style="margin-top:18px;padding:12px 14px;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;cursor:pointer" onclick="editPresupuesto()" id="presupuesto-card">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">
+        <div style="font-size:11px;color:var(--text3)">💰 Gastado / Presupuesto</div>
+        <div style="font-size:9px;color:var(--text3)">Tap para editar</div>
+      </div>
+      <div style="font-family:var(--mono);font-size:18px;font-weight:500;text-align:center">
+        <span id="presupuesto-gastado" style="color:var(--text)">0</span><span style="color:var(--text3);font-size:14px"> / </span><span id="presupuesto-monto" style="color:var(--accent)">3500</span><span id="presupuesto-moneda" style="color:var(--accent)">€</span>
+      </div>
+      <div style="height:5px;background:var(--bg4);border-radius:3px;margin-top:8px;overflow:hidden">
+        <div id="presupuesto-fill" style="height:100%;width:0%;background:var(--accent);transition:width .3s"></div>
+      </div>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot t-monumento"></div>monumento</div>
+      <div class="legend-item"><div class="legend-dot t-iglesia"></div>iglesia</div>
+      <div class="legend-item"><div class="legend-dot t-plaza"></div>plaza</div>
+      <div class="legend-item"><div class="legend-dot t-mirador"></div>mirador</div>
+      <div class="legend-item"><div class="legend-dot t-naturaleza"></div>naturaleza</div>
+      <div class="legend-item"><div class="legend-dot t-museo"></div>museo</div>
+      <div class="legend-item"><div class="legend-dot t-bar"></div>bar/café</div>
+      <div class="legend-item"><div class="legend-dot t-ruinas"></div>ruinas</div>
+    </div>
+    <div class="filter-bar" id="filter-bar">
+      <button class="filter-btn active" data-filter="all">Todo</button>
+      <button class="filter-btn" data-filter="Italia">🇮🇹</button>
+      <button class="filter-btn" data-filter="Croacia">🇭🇷</button>
+      <button class="filter-btn" data-filter="Eslovenia">🇸🇮</button>
+      <button class="filter-btn" data-filter="Austria">🇦🇹</button>
+      <button class="filter-btn" data-filter="Eslovaquia">🇸🇰</button>
+      <button class="filter-btn" data-filter="Chequia">🇨🇿</button>
+      <button class="filter-btn" data-filter="Alemania">🇩🇪</button>
+    </div>
+    <div id="dias-container"></div>
+  </div>
+</div>
+
+<!-- CIUDADES -->
+<div class="view" id="view-ciudades">
+  <div class="section-header"><div class="section-title">Por ciudad</div><div class="section-big">Lugares agrupados</div></div>
+  <div id="city-container"></div>
+</div>
+
+<!-- MAPAS -->
+<div class="view" id="view-mapas">
+  <div class="section-header"><div class="section-title">Mapas</div><div class="section-big">Google My Maps</div></div>
+  <div class="map-tabs">
+    <button class="map-tab active" data-map="m1">🇮🇹🇸🇮 Italia - Eslovenia</button>
+    <button class="map-tab" data-map="m2">🇦🇹🇨🇿 Austria - Checa</button>
+    <button class="map-tab" data-map="m3">🇭🇺🇩🇪🇮🇹 Hungría - Alemania - Italia</button>
+  </div>
+  <div class="map-frame-wrap" id="m1"><iframe class="map-frame" loading="lazy" src="https://www.google.com/maps/d/embed?mid=15r4DZZAfQPxR3n2ZxReGqjaPJRTnbEs"></iframe></div>
+  <div class="map-frame-wrap" id="m2" style="display:none"><iframe class="map-frame" loading="lazy" src="https://www.google.com/maps/d/embed?mid=1CiBUe3D_9XAxxdwNAmT6YGCO72S_tSQ"></iframe></div>
+  <div class="map-frame-wrap" id="m3" style="display:none"><iframe class="map-frame" loading="lazy" src="https://www.google.com/maps/d/embed?mid=1JbUB_M-2KeNP1e4MGp4C7wJUW3v48mI"></iframe></div>
+  <a class="map-open" id="map-open-link" href="https://www.google.com/maps/d/edit?mid=15r4DZZAfQPxR3n2ZxReGqjaPJRTnbEs&usp=sharing" target="_blank">Abrir en Google Maps ↗</a>
+  <div class="map-tip">💡 Tap en "Abrir en Google Maps" para pantalla completa con tu ubicación. Para offline, descargá los mapas de cada país en la app de Google Maps antes de salir.</div>
+</div>
+
+<!-- PRESUPUESTO -->
+<div class="view" id="view-presupuesto">
+  <div class="section-header">
+    <div class="section-title">Presupuesto</div>
+    <div class="section-big">Gastos compartidos</div>
+    <div class="section-meta" id="budget-sync-status">Cargando...</div>
+  </div>
+  <div class="budget-overview">
+    <div class="budget-card">
+      <div class="budget-label">Estimado total</div>
+      <div class="budget-amount neutral" id="budget-estimado">3.500€</div>
+      <div class="budget-label" style="margin-top:4px">x2 personas · <span style="text-decoration:underline;cursor:pointer" onclick="editPresupuesto()">editar</span></div>
+    </div>
+    <div class="budget-card">
+      <div class="budget-label">Gastado</div>
+      <div class="budget-amount" id="budget-gastado">0€</div>
+      <div class="budget-progress"><div class="budget-progress-fill" id="budget-bar" style="width:0%;background:var(--green)"></div></div>
+    </div>
+    <div class="budget-card">
+      <div class="budget-label">Restante</div>
+      <div class="budget-amount green" id="budget-restante">3.500€</div>
+      <div class="budget-label" style="margin-top:4px">estimado</div>
+    </div>
+  </div>
+
+  <div class="budget-overview" style="margin-top:12px" id="budget-por-persona">
+    <div class="budget-card">
+      <div class="budget-label">Seba pagó</div>
+      <div class="budget-amount" id="persona-seba-pago">0€</div>
+      <div class="budget-label" style="margin-top:4px">de <span id="persona-seba-share">0€</span> que le tocaba</div>
+    </div>
+    <div class="budget-card">
+      <div class="budget-label">Villi pagó</div>
+      <div class="budget-amount" id="persona-villi-pago">0€</div>
+      <div class="budget-label" style="margin-top:4px">de <span id="persona-villi-share">0€</span> que le tocaba</div>
+    </div>
+    <div class="budget-card">
+      <div class="budget-label" id="persona-deuda-label">Balance</div>
+      <div class="budget-amount" id="persona-deuda">—</div>
+      <div class="budget-label" style="margin-top:4px" id="persona-deuda-sub">gastos activos</div>
+    </div>
+  </div>
+
+  <div class="budget-form">
+    <div style="font-size:13px;font-weight:500;margin-bottom:12px">Agregar gasto</div>
+    <div class="budget-form-row">
+      <div>
+        <div class="budget-form-label">Descripción</div>
+        <input class="budget-input" id="gasto-desc" placeholder="ej: Murallas Dubrovnik" style="width:100%">
+      </div>
+    <div class="budget-form-row">
+      <div>
+        <div class="budget-form-label">Monto</div>
+        <div style="display:flex;gap:6px">
+          <input class="budget-input" id="gasto-monto" placeholder="35" type="number" style="flex:1">
+          <select class="budget-select" id="gasto-moneda" style="width:70px">
+            <option value="EUR">EUR €</option>
+            <option value="USD">USD $</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    </div>
+    <div class="budget-form-row">
+      <div>
+        <div class="budget-form-label">Categoría</div>
+        <select class="budget-select" id="gasto-cat">
+          <option value="entrada">🎫 Entrada</option>
+          <option value="comida">🍽️ Comida</option>
+          <option value="transporte">🚆 Transporte</option>
+          <option value="alojamiento">🏠 Alojamiento</option>
+          <option value="compras">🛍️ Compras</option>
+          <option value="otro">📌 Otro</option>
+        </select>
+      </div>
+      <div>
+        <div class="budget-form-label">Día</div>
+        <select class="budget-select" id="gasto-dia">
+          <option value="0">Sin día específico</option>
+        </select>
+      </div>
+    </div>
+    <div class="budget-form-row">
+      <div>
+        <div class="budget-form-label">¿Quién pagó?</div>
+        <select class="budget-select" id="gasto-pagador">
+          <option value="Seba">Seba</option>
+          <option value="Villi">Villi</option>
+        </select>
+      </div>
+      <div>
+        <div class="budget-form-label">Tipo de gasto</div>
+        <select class="budget-select" id="gasto-compartido">
+          <option value="true">🤝 Compartido (50/50)</option>
+          <option value="false">👤 Personal (no se divide)</option>
+        </select>
+      </div>
+    </div>
+    <input type="hidden" id="gasto-edit-id" value="">
+    <button class="budget-btn" id="gasto-add-btn" onclick="agregarGasto()" style="width:100%;margin-top:8px">+ Agregar</button>
+    <button class="budget-btn" id="gasto-cancel-edit" onclick="cancelarEdicionGasto()" style="width:100%;margin-top:6px;display:none;background:var(--bg3);border:1px solid var(--border2)">Cancelar edición</button>
+  </div>
+
+  <div class="budget-card" id="balance-card" style="margin:16px 0;padding:16px">
+    <div class="budget-label" style="margin-bottom:10px">💰 Balance (solo gastos compartidos)</div>
+    <div id="balance-detalle" style="font-size:14px;line-height:1.7"></div>
+  </div>
+
+  <div id="gastos-container"></div>
+</div>
+
+<!-- EQUIPAJE -->
+<div class="view" id="view-equipaje">
+  <div class="section-header">
+    <div class="section-title">Equipaje</div>
+    <div class="section-big">Checklist compartida</div>
+    <div class="section-meta" id="equip-progress-text">Cargando...</div>
+  </div>
+
+  <div style="display:flex;gap:8px;margin-bottom:16px">
+    <input class="budget-input" id="equip-input" placeholder="Agregar ítem..." style="flex:1">
+    <select class="budget-select" id="equip-cat" style="width:130px">
+      <option value="documentos">📄 Documentos</option>
+      <option value="ropa">👕 Ropa</option>
+      <option value="tecnologia">🔌 Tecnología</option>
+      <option value="salud">💊 Salud</option>
+      <option value="otros">📦 Otros</option>
+    </select>
+    <button class="budget-btn" onclick="agregarEquipaje()">+</button>
+  </div>
+
+  <div id="equipaje-container"></div>
+</div>
+
+<!-- FRASES -->
+<div class="view" id="view-frases">
+  <div class="section-header">
+    <div class="section-title">Frases útiles</div>
+    <div class="section-big">Por país</div>
+  </div>
+  <div id="frases-container"></div>
+</div>
+
+<!-- TRANSPORTE -->
+<div class="view" id="view-transporte">
+  <div class="section-header">
+    <div class="section-title">Transporte</div>
+    <div class="section-big">Sitios para reservar</div>
+    <div class="section-meta">Reservar 4-6 sem antes baja 30-40%</div>
+  </div>
+  <div id="transport-container"></div>
+</div>
+
+<!-- CLIMA -->
+<div class="view" id="view-clima">
+  <div class="section-header">
+    <div class="section-title">Clima</div>
+    <div class="section-big">Promedios sep–oct</div>
+    <div class="section-meta">Días lluviosos = días con lluvia en el mes (histórico)</div>
+  </div>
+  <div class="weather-grid" id="weather-container"></div>
+</div>
+
+
+<!-- RESERVAS -->
+<div class="view" id="view-reservas">
+  <div class="section-header">
+    <div class="section-title">Reservas</div>
+    <div class="section-big">Alojamientos & transportes</div>
+    <div class="section-meta" id="reservas-meta">Cargá tus confirmaciones para tenerlas a mano</div>
+  </div>
+
+  <!-- KPI overview -->
+  <div class="budget-overview" id="reservas-kpi">
+    <div class="budget-card"><div class="budget-label">Confirmadas</div><div class="budget-amount neutral" id="rk-count">0</div></div>
+    <div class="budget-card"><div class="budget-label">Alojamientos</div><div class="budget-amount neutral" id="rk-aloj">0</div></div>
+    <div class="budget-card"><div class="budget-label">Transportes</div><div class="budget-amount neutral" id="rk-trans">0</div></div>
+  </div>
+
+  <!-- Toggle add form -->
+  <button class="budget-btn" id="reserva-add-toggle" style="width:100%;margin-bottom:12px" onclick="toggleReservaForm()">＋ Agregar reserva</button>
+
+  <!-- Form (hidden by default) -->
+  <div class="budget-form" id="reserva-form-wrap" style="display:none">
+    <div class="budget-form-row" style="grid-template-columns:1fr 1fr;margin-bottom:10px">
+      <button class="cat-btn r-tipo-btn active" data-tipo="alojamiento" onclick="setReservaTipo('alojamiento')">🏠 Alojamiento</button>
+      <button class="cat-btn r-tipo-btn" data-tipo="transporte" onclick="setReservaTipo('transporte')">🚌 Transporte</button>
+    </div>
+
+    <!-- Common: título -->
+    <div>
+      <div class="budget-form-label">Nombre / Empresa</div>
+      <input class="budget-input" id="r-nombre" placeholder="Guest House Bridge View / FlixBus">
+    </div>
+
+    <!-- Alojamiento only -->
+    <div id="r-fields-aloj" style="margin-top:8px">
+      <div class="budget-form-row">
+        <div>
+          <div class="budget-form-label">Ciudad</div>
+          <input class="budget-input" id="r-ciudad" placeholder="Dubrovnik">
+        </div>
+        <div>
+          <div class="budget-form-label">Check-in</div>
+          <input class="budget-input" id="r-fecha1" type="date">
+        </div>
+      </div>
+      <div class="budget-form-row">
+        <div>
+          <div class="budget-form-label">Check-out</div>
+          <input class="budget-input" id="r-fecha2" type="date">
+        </div>
+        <div>
+          <div class="budget-form-label">Precio (moneda que quieras)</div>
+          <input class="budget-input" id="r-precio" placeholder="ARS 266.643 / €120">
+        </div>
+      </div>
+    </div>
+
+    <!-- Transporte only -->
+    <div id="r-fields-trans" style="margin-top:8px;display:none">
+      <div class="budget-form-row">
+        <div>
+          <div class="budget-form-label">Origen</div>
+          <input class="budget-input" id="r-origen" placeholder="Split">
+        </div>
+        <div>
+          <div class="budget-form-label">Destino</div>
+          <input class="budget-input" id="r-destino" placeholder="Plitvička Jezera">
+        </div>
+      </div>
+      <div class="budget-form-row">
+        <div>
+          <div class="budget-form-label">Fecha</div>
+          <input class="budget-input" id="r-fecha-t" type="date">
+        </div>
+        <div>
+          <div class="budget-form-label">Hora salida → llegada</div>
+          <input class="budget-input" id="r-horario" placeholder="07:00 → 10:30">
+        </div>
+      </div>
+      <div class="budget-form-row">
+        <div>
+          <div class="budget-form-label">Medio</div>
+          <select class="budget-select" id="r-medio">
+            <option value="bus">🚌 Bus</option>
+            <option value="vuelo">✈️ Vuelo</option>
+            <option value="tren">🚆 Tren</option>
+            <option value="ferry">⛴️ Ferry</option>
+            <option value="auto">🚗 Auto</option>
+            <option value="taxi">🚖 Taxi</option>
+          </select>
+        </div>
+        <div>
+          <div class="budget-form-label">Precio</div>
+          <input class="budget-input" id="r-precio-t" placeholder="€19.99 / 2 pers">
+        </div>
+      </div>
+    </div>
+
+    <!-- Common: notas + link -->
+    <div style="margin-top:8px">
+      <div class="budget-form-label">Notas / Link confirmación (opcional)</div>
+      <input class="budget-input" id="r-notas" placeholder="Nº reserva, dirección, link Booking…">
+    </div>
+
+    <!-- Common: archivo adjunto -->
+    <div style="margin-top:8px">
+      <div class="budget-form-label">📎 Archivo (PDF, imagen, screenshot) — opcional</div>
+      <input class="budget-input" id="r-archivo" type="file" accept="image/*,application/pdf,.pdf" style="padding:8px">
+      <div id="r-archivo-info" style="font-size:11px;color:var(--text3);margin-top:4px"></div>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button class="budget-btn" id="reserva-submit-btn" style="flex:1" onclick="submitReserva()">Guardar</button>
+      <button class="cat-btn" style="padding:11px 16px" onclick="cancelReservaForm()">Cancelar</button>
+    </div>
+    <input type="hidden" id="r-edit-id" value="">
+    <input type="hidden" id="r-tipo" value="alojamiento">
+  </div>
+
+  <!-- Timeline -->
+  <div id="reservas-container"></div>
+</div>
+
+<!-- EXCEL -->
+<div class="view" id="view-excel">
+  <div class="section-header">
+    <div class="section-title">Excel</div>
+    <div class="section-big">Planilla de referencia</div>
+  </div>
+
+  <div class="drive-setup" style="margin-bottom:14px">
+    <div style="font-size:13px;font-weight:500;margin-bottom:8px">💾 Backup de tus datos</div>
+    <div style="font-size:11.5px;color:var(--text2);line-height:1.7;margin-bottom:10px">
+      Exportá un JSON con todo lo que fuiste cargando (tachados, notas, gastos, equipaje, lugares agregados/editados/borrados, reservas y fechas) — útil como respaldo aparte de Supabase, o para pasarlo a otro celu sin conexión.
+    </div>
+    <div class="drive-input-row">
+      <button class="budget-btn" onclick="exportarBackupJSON()">⬇️ Exportar backup JSON</button>
+      <button class="cat-btn" onclick="document.getElementById('import-json-input').click()">⬆️ Importar backup</button>
+      <input type="file" id="import-json-input" accept=".json,application/json" style="display:none" onchange="if(this.files[0]) importarBackupJSON(this.files[0])">
+    </div>
+  </div>
+
+  <div class="drive-setup" id="drive-setup-section">
+    <div style="font-size:13px;font-weight:500;margin-bottom:8px">Configurar embed del Excel</div>
+    <div style="font-size:11.5px;color:var(--text2);line-height:1.7;margin-bottom:10px">
+      1. Abrí el Excel en Google Drive → abre como Google Sheets<br>
+      2. Archivo → Compartir → Publicar en la web<br>
+      3. Seleccioná "Documento completo" + "Página web" → Publicar<br>
+      4. Copiá el link que te da y pegalo acá
+    </div>
+    <div class="drive-input-row">
+      <input class="budget-input" id="drive-url" placeholder="https://docs.google.com/spreadsheets/d/.../pubhtml" style="flex:1">
+      <button class="budget-btn" onclick="setDriveUrl()">Cargar</button>
+    </div>
+  </div>
+
+  <div id="drive-iframe-wrap" style="display:none">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+      <button onclick="zoomOut()" style="width:36px;height:36px;border-radius:8px;border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center">−</button>
+      <div id="zoom-label" style="font-family:var(--mono);font-size:11px;color:var(--text3);min-width:36px;text-align:center">100%</div>
+      <button onclick="zoomIn()" style="width:36px;height:36px;border-radius:8px;border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center">+</button>
+      <button onclick="resetZoom()" style="padding:0 12px;height:36px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text3);font-size:11px;cursor:pointer">Reset</button>
+      <a id="drive-open-btn" href="" target="_blank" style="margin-left:auto;padding:0 12px;height:36px;border-radius:8px;border:1px solid var(--border2);background:var(--bg3);color:var(--accent);font-size:11px;text-decoration:none;display:flex;align-items:center">Abrir ↗</a>
+    </div>
+    <div id="drive-iframe-scaler" style="width:100%;overflow:auto;border-radius:12px;border:1px solid var(--border);background:var(--bg2)">
+      <div id="drive-iframe-inner" style="transform-origin:top left;transition:transform 0.2s">
+        <iframe id="drive-iframe" style="width:100%;height:72vh;border:none;display:block" src=""></iframe>
+      </div>
+    </div>
+    <button onclick="document.getElementById('drive-setup-section').style.display='block';document.getElementById('drive-iframe-wrap').style.display='none'" style="margin-top:10px;background:transparent;border:1px solid var(--border);color:var(--text3);border-radius:8px;padding:8px 12px;cursor:pointer;font-size:12px">Cambiar URL</button>
+  </div>
+</div>
+
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="app-loading" style="position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:9999;transition:opacity .3s">
+  <div style="width:34px;height:34px;border:3px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite"></div>
+  <div style="color:var(--text3);font-size:12px;letter-spacing:.08em">CARGANDO EUROPA 2026…</div>
+</div>
+
+<!-- ═══ SCRIPTS (el orden importa) ═══ -->
+<script src="data-viaje.js"></script>
+<script src="supabase-client.js"></script>
+<script src="data-supabase.js"></script>
+<script src="app_core.js"></script>
+</body>
+</html>
